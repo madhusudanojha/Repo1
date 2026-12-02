@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account login</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; max-width: 420px; margin: 4rem auto; padding: 0 1rem; }
+    form { display: grid; gap: .8rem; }
+    label { display: grid; gap: .3rem; }
+    input, button { font: inherit; padding: .65rem; }
+    .actions { display: flex; gap: .6rem; }
+    #message { min-height: 1.5em; }
+  </style>
+</head>
+<body>
+  <h1 id="heading">Log in</h1>
+  <form id="auth-form">
+    <label>Username
+      <input name="username" autocomplete="username" minlength="3" maxlength="32" required>
+    </label>
+    <label>Password
+      <input name="password" type="password" autocomplete="current-password" minlength="8" required>
+    </label>
+    <div class="actions">
+      <button id="submit-button" type="submit">Log in</button>
+      <button id="toggle-button" type="button">Create account</button>
+    </div>
+  </form>
+  <p id="message" role="status" aria-live="polite"></p>
+  <button id="logout-button" type="button" hidden>Log out</button>
+
+  <script>
+    const form = document.querySelector('#auth-form');
+    const heading = document.querySelector('#heading');
+    const submitButton = document.querySelector('#submit-button');
+    const toggleButton = document.querySelector('#toggle-button');
+    const message = document.querySelector('#message');
+    const logoutButton = document.querySelector('#logout-button');
+    let registering = false;
+
+    toggleButton.addEventListener('click', () => {
+      registering = !registering;
+      heading.textContent = registering ? 'Create account' : 'Log in';
+      submitButton.textContent = registering ? 'Register' : 'Log in';
+      toggleButton.textContent = registering ? 'Back to login' : 'Create account';
+      form.elements.password.autocomplete = registering ? 'new-password' : 'current-password';
+      message.textContent = '';
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      message.textContent = '';
+      const values = Object.fromEntries(new FormData(form));
+      try {
+        const response = await fetch(registering ? '/api/register' : '/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(values)
+        });
+        const result = await response.json();
+        message.textContent = result.error || result.message;
+        if (response.ok && !registering) {
+          form.hidden = true;
+          toggleButton.hidden = true;
+          logoutButton.hidden = false;
+        }
+      } catch {
+        message.textContent = 'Could not reach the server. Please try again.';
+      }
+    });
+
+    logoutButton.addEventListener('click', async () => {
+      await fetch('/api/logout', { method: 'POST' });
+      form.reset();
+      form.hidden = false;
+      toggleButton.hidden = false;
+      logoutButton.hidden = true;
+      message.textContent = 'Logged out.';
+    });
+
+    fetch('/api/me').then(async (response) => {
+      if (!response.ok) return;
+      const result = await response.json();
+      form.hidden = true;
+      toggleButton.hidden = true;
+      logoutButton.hidden = false;
+      message.textContent = `Logged in as ${result.username}.`;
+    }).catch(() => {});
+  </script>
+</body>
+</html>
